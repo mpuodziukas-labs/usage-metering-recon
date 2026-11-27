@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  test:
+    name: Tests and verify
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run every test file
+        # Standard library only, nothing to install. The glob picks up each new test file. A glob that
+        # matches nothing fails, because the literal pattern is not a file.
+        run: |
+          set -e
+          for f in tests/test_*.py; do
+            python3 "$f"
+          done
+
+      - name: Run verify
+        # Exits 1 if any check or mutant misses.
+        run: python3 -I verify.py

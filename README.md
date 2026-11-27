@@ -1,0 +1,151 @@
+# usage-metering-recon
+
+Proves: reconciling metered usage events against invoice lines finds every planted billing discrepancy (found equals planted exactly, nothing extra on a clean month) and ties billed and expected totals to the cent, and a mutation check shows that each rule matters.
+
+Usage-metering reconciliation in standard-library Python 3. Token-style meters (input tokens, output tokens, tool calls) are the example domain. Prices are graduated: each tier of a meter has its own unit price.
+
+## Honesty Statement
+
+The data is synthetic: it is generated from a fixed seed inside this repository and nothing is measured from a real billing system. A pass shows the reconciler finds these planted discrepancies and no others, not that it suits any particular provider.
+
+## Quickstart
+
+```
+python3 -I verify.py
+python3 tests/test_spec.py
+python3 tests/test_boundary.py
+python3 tests/test_qa_survivors.py
+```
+
+`verify.py` runs 8 checks, prints one line each (the mutation check prints one line per mutant first), ends with `VERIFY N/N` and exits 1 on any miss. It needs no network and installs nothing. Any unknown argument prints usage and exits 2.
+
+To reconcile your own files:
+
+```
+python3 -I reconcile.py EVENTS.json LINES.json PRICES.json 2026-03
+```
+
+Exit 0 means clean, 1 means discrepancies were found, 2 means usage, 3 means invalid input (empty file, bad JSON, wrong shape, negative or non-finite quantity, duplicate event ids). Invalid input prints one `error:` line and never a traceback.
+
+## What goes in
+
+- Usage events: event id, idempotency key, customer, meter, quantity, timestamp.
+- Invoice lines: customer, meter, period, tier, billed quantity, unit price, amount.
+- A price table: graduated tiers per meter. A tier limit is the inclusive top of its tier, so a quantity equal to the limit prices wholly in the lower tier and the next unit prices in the next tier.
+
+## Rules
+
+- The period is the half-open interval [start, end) in UTC. An event exactly at the start is in the period. An event exactly at the end is not.
+- Events of one customer with the same idempotency key count once. The same key under two customers is two events.
+- The kept copy is the earliest one inside the period. A later copy inside the period is a duplicate. A copy before the period is a late event, so an invoice that bills the in-period copy once is correct. A copy at or after the end is ignored.
+- Money is `decimal.Decimal`, never float. Each invoice line is quantity times unit price, rounded half up to the cent.
+- Usage is billed per customer and meter. The expected amount is the sum of its tier lines.
+
+## Discrepancy classes
+
+The reconciler reports 9 discrepancy classes. Each finding carries the class, customer, meter and the amount at stake.
+
+| Class | Meaning |
+|---|---|
+| duplicate_event | an event repeated under one idempotency key was billed twice |
+| late_event | an event from before the period start was billed in this period |
+| missing_event | an in-period event was left off the invoice |
+| quantity_mismatch | billed quantity differs from metered quantity for another reason |
+| wrong_unit_price | quantity and tiers are right, a unit price is not |
+| wrong_tier | the quantity is right, units are billed in the wrong tier |
+| rounding_drift | a line amount differs from its rounded quantity times price |
+| line_without_events | an invoice line for a customer and meter that has no events |
+| wrong_customer | usage was billed to a different customer |
+
+## Planted and found
+
+The generator makes a clean month, then plants 3 of each class, 27 planted discrepancies in all. The planted list is the answer key: found must equal planted exactly, with zero extra findings on the clean month. The table is printed by `python3 -I evaluate.py --table`.
+
+| Class | Planted | Found | Amount at stake |
+|---|---:|---:|---:|
+| duplicate_event | 3 | 3 | 28.73 |
+| late_event | 3 | 3 | 4.69 |
+| missing_event | 3 | 3 | 14.06 |
+| quantity_mismatch | 3 | 3 | 0.29 |
+| wrong_unit_price | 3 | 3 | 10.19 |
+| wrong_tier | 3 | 3 | 2.50 |
+| rounding_drift | 3 | 3 | 0.03 |
+| line_without_events | 3 | 3 | 54.05 |
+| wrong_customer | 3 | 3 | 110.36 |
+| total | 27 | 27 | 224.90 |
+
+## Results
+
+```
+PASS clean_month: expected 0 findings and billed == expected; actual 0 findings, 1719.97 billed, 1719.97 expected
+PASS planted_match: expected found equals planted exactly (27); actual found 27, planted 27, missed 0, extra 0
+PASS tie_out: expected totals equal the key and finding deltas sum to the difference; actual billed 1847.67, expected 1766.25, difference 81.42
+PASS hostile_inputs: expected every bad input raises ValueError, never passes (60 or more rules); actual 167/167 rules hold
+PASS seed_sweep: expected found equals planted and the clean month is empty for 20 seeds; actual 20/20 seeds match
+PASS generator_determinism: expected same seed gives the same data; input order does not change the findings; actual data same, order same
+PASS test_files: expected every test file runs more than 0 tests and exits 0; actual ran 99 tests in 3 files, exit 0
+control copy: passes all checks
+mutant dedupe_off: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant period_start_exclusive: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant period_start_one_early: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant period_end_inclusive: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant period_end_one_early: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant tier_limit_minus_one: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, hostile_inputs, seed_sweep, test_files)
+mutant tier_limit_plus_one: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant float_math: KILLED (must fail clean_month; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant rounding_half_even: KILLED (must fail clean_month; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
+mutant skip_duplicate_event: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_late_event: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_missing_event: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_quantity_mismatch: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_wrong_unit_price: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_wrong_tier: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_rounding_drift: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_line_without_events: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
+mutant skip_wrong_customer: KILLED (must fail planted_match; failed planted_match, seed_sweep, test_files)
+mutant dedupe_keep_latest: KILLED (must fail test_files; failed test_files)
+mutant dedupe_tiebreak_id_reversed: KILLED (must fail test_files; failed test_files)
+mutant dedupe_ignores_period_preference: KILLED (must fail test_files; failed test_files)
+mutant dedupe_key_not_per_customer: KILLED (must fail test_files; failed test_files)
+mutant dropped_ignores_period: KILLED (must fail test_files; failed test_files)
+mutant dropped_late_not_counted: KILLED (must fail test_files; failed test_files)
+mutant wc_ignores_meter: KILLED (must fail test_files; failed test_files)
+mutant wc_ignores_vector: KILLED (must fail test_files; failed test_files)
+mutant missing_requires_nothing: KILLED (must fail test_files; failed test_files)
+mutant zero_qty_rejected: KILLED (must fail test_files; failed test_files)
+mutant duplicate_amount_signed: KILLED (must fail test_files; failed test_files)
+mutants killed 29/29
+PASS mutation: expected control passes and every mutant is killed; actual mutants killed 29/29
+VERIFY 8/8
+```
+
+A test fails when this block or the table above differs from the program output.
+
+- The totals tie to the cent: the findings' signed differences add up to billed minus expected.
+- 20 seeds other than the shipped one each give found equal to planted, and an empty clean month.
+- Seeds 21 to 320 after the shipped one (300 more than verify runs) were run once by review with 0 failures: `python3 -c "import evaluate as e, scenarios as s, reconcile as r; from collections import Counter as C; print(sum(C(e.found_key(e.run(r, d))) != C(d.planted) or bool(e.run(r, c).findings) for d, c in ((s.generate(s.SEED + k), s.generate_clean(s.SEED + k)) for k in range(21, 321))), 'failures in 300 seeds')"` from the repository root prints `0 failures in 300 seeds`.
+- The mutation check weakens one rule per copy of the engine. It has 29 mutants: dedupe off, the period edge on the wrong side in both directions, the tier boundary off by one in both directions, float math, a different rounding mode, each of the 9 classes silently skipped, and 11 edits to the dedupe, wrong-customer, missing-event, zero-quantity and amount rules. It scores every check `verify.py` runs, test files included. A clean control copy must pass. Each mutant must fail the check named for it.
+- The boundary tests run an event at the exact start and end of the period and a quantity at the exact tier limit and one above it.
+- Every file `tests/test_*.py` is run by `verify.py` and by CI. A test file that executes zero tests, or exits nonzero, fails `verify.py`.
+
+## Not covered
+
+- Proration (partial periods, mid-month plan changes).
+- Credits, refunds and adjustments.
+- Tax.
+- Currency conversion.
+- Real provider invoices. Nothing here reads a provider format.
+
+## Limitations
+
+- One billing period at a time, one currency, UTC timestamps in whole seconds.
+- Classification of a quantity difference is by matching it to a repeated event, a pre-period event or an in-period event. Two causes in one customer and meter group in the same month can be reported as one quantity_mismatch.
+- A wrong_customer finding needs the same meter and the same tier split on both sides. Otherwise the billed line is reported as line_without_events and the unbilled usage as missing_event.
+- Errors can cancel. An invoice line holds a billed quantity and no event id. Take events of 100 units, 50 units and 50 units inside the period and one event of 50 units from before it. An invoice that bills 200 units, with the pre-period 50 units standing in for one missing in-period 50 units, reports nothing and the totals tie. The inputs cannot tell it from a correct invoice. A test in `tests/test_qa_survivors.py` pins this as a known gap.
+- A price fault on one tier can hide a rounding fault on another tier of the same customer and meter. Only the wrong_unit_price finding is reported.
+- An invoice line with no events is labelled wrong_customer when its meter and tier split match another customer's unbilled usage, even by coincidence.
+- When a repeated event and a pre-period event of the same size both explain an extra billed quantity, the duplicate label wins.
+- A wrong_unit_price or wrong_tier finding reports an amount at stake of 0.00 when the printed price or tier is wrong and the line amount is still right.
+- A path that starts with a dash is read as a flag, so `reconcile.py` prints usage and exits 2. Write `./-name.json` instead.
+- The mutation check covers 29 edits. Other edits are not checked.
+- Hostile-input rules are stated in SPEC.md. Inputs outside those rules are not promised to fail cleanly.
