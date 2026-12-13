@@ -149,3 +149,5 @@ A test fails when this block or the table above differs from the program output.
 - A path that starts with a dash is read as a flag, so `reconcile.py` prints usage and exits 2. Write `./-name.json` instead.
 - The mutation check covers 29 edits. Other edits are not checked.
 - Hostile-input rules are stated in SPEC.md. Inputs outside those rules are not promised to fail cleanly.
+
+Requirements: Python 3, pytest

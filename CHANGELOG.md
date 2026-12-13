@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-13
+- feat: add make targets and spec
+
 | Date | Change |
 |---|---|
 | 2026-11-26 | feat: usage-versus-invoice reconciler with 9 discrepancy classes, seeded month generator, answer-key check, tie-out to the cent |

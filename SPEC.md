@@ -16,9 +16,9 @@ Price table (graduated, unit price per unit within the tier):
 
 | Meter | Tier 0 up to | Price | Tier 1 up to | Price | Tier 2 | Price |
 |---|---|---|---|---|---|---|
-| input_tokens | 1000000 | 0.000004 | 5000000 | 0.0000035 | above | 0.000003 |
-| output_tokens | 500000 | 0.00002 | 2000000 | 0.000018 | above | 0.000015 |
-| tool_calls | 1000 | 0.005 | 10000 | 0.004 | above | 0.003 |
+| input_tokens | 1000000 | 0.000004 | 5000000 | 0.0000035 | `above` | 0.000003 |
+| output_tokens | 500000 | 0.00002 | 2000000 | 0.000018 | `above` | 0.000015 |
+| tool_calls | 1000 | 0.005 | 10000 | 0.004 | `above` | 0.003 |
 
 ## Requirements (each is pass or fail)
 
@@ -59,3 +59,13 @@ Pre-mortem (how it fails in front of a screener):
 - A reviewer changes a rule outside the 29 edits and the checks still pass: the README says other edits are not checked.
 - A reviewer asks for a real provider file: the README lists real provider invoices as not covered and says nothing here reads a provider format.
 - A reviewer reads "ties to the cent" as proof about real money: the README says the data is generated and a pass shows only that these planted faults are found.
+
+## Commands
+
+| step | command | what it proves |
+|---|---|---|
+| oracle | `python3 -I verify.py` | runs every check then the mutation check, exits 0 only when all pass |
+| tests | `make test` | the steps in the Makefile test target pass; it prints `need: pip install pytest` and exits 1 when pytest is missing |
+| mutants | `make mutants` | exit 1 if any mutant survives or if fewer than 3 are defined |
+| regen | `make regen` | nothing is generated, a cold clone stays clean |
+| check | `make check` | every tracked python file compiles and SPEC.md exists |
