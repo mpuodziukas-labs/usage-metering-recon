@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- build: Makefile install hint points at the hash-locked requirements file
 
 - ci: hash-locked test dependencies (--require-hashes) and SHA-pinned actions
 - feat: add make targets and spec
