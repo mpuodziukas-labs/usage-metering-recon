@@ -37,7 +37,7 @@ jobs:
         run: python3 -I verify.py
 
       - name: Install pytest
-        run: python3 -m pip install pytest
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: make test
         run: make test
       - name: make check
