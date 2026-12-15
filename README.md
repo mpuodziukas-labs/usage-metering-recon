@@ -164,4 +164,31 @@ A test fails when this block or the table above differs from the program output.
 - The mutation check covers 36 edits. Other edits are not checked.
 - Hostile-input rules are stated in SPEC.md. Inputs outside those rules are not promised to fail cleanly.
 
+## Trade-offs
+
+- Chose to match events to invoice lines by group (customer and meter) over matching event by event because an invoice line carries a quantity and no event id; cost: errors that cancel inside one group are invisible (see Failure modes).
+- Chose `decimal.Decimal` with half-up rounding over float or integer micro-units because the sub-cent prices must round the way an invoice does; cost: slower arithmetic and a rounding convention that a real provider may not share ([0002](docs/decisions/0002-decimal-half-up-no-float.md)).
+- Chose a half-open period and an earliest-in-period kept copy over a closed interval or earliest-overall because boundary events must bill once and a pre-period retry must not make a correct invoice look wrong; cost: the label depends on the idempotency key being honest ([0001](docs/decisions/0001-half-open-period-and-kept-copy.md)).
+- Chose a generator that does its own math and plants a known answer key over testing the engine against its own output because a shared bug would otherwise cancel; cost: the key covers only the 9 planted shapes ([0003](docs/decisions/0003-independent-answer-key-and-mutation-check.md)).
+- Chose 36 hand-written one-edit mutants over a general mutation tool because each mutant names the check that must catch it; cost: edits outside the list are not checked.
+
+## Failure modes
+
+- False pass, a rule silently off: dedupe disabled, a period edge moved, a tier limit shifted, float math, a class never emitted. Caught by the mutants `dedupe_off`, `period_end_inclusive`, `tier_limit_plus_one`, `float_math` and `skip_<class>`, each of which must turn `verify.py` red.
+- False pass, an empty test run: a test file that runs zero tests. Caught by the `test_files` check in `verify.py`, which fails on zero tests or a nonzero exit.
+- False pass, a noisy reconciler: findings on the clean month. Caught by `clean_month` and the `extra` count in `planted_match`.
+- False pass, accepted bad input: a negative, NaN, bool or float quantity, a duplicate event id. Caught by `hostile_inputs` (167 rules) and exit 3 from `reconcile.py`.
+- False pass that is not caught: errors that cancel inside one customer and meter group, such as a pre-period event billed in place of a missing in-period one of the same size. `tests/test_qa_survivors.py::test_gap_is_real_the_wrong_invoice_reports_nothing_and_totals_tie` pins it as a known gap.
+- False fail, a boundary second or a half cent: an event at the exact period end, or a line that rounds on an exact half. Caught by `tests/test_boundary.py` and the mutants `period_start_one_early` and `rounding_half_even`, which keep the engine on the stated convention.
+- False fail, a retry from the previous month: billing the in-period copy once is correct. Pinned by `test_in_period_copy_billed_once_is_a_correct_invoice`.
+
+## Prior art
+
+- `getlago/lago`: open-source metering and usage-based billing API. It is a billing system that produces invoices; this repo checks an invoice against the events, and plants its own discrepancies to prove the check.
+- `ietf-wg-httpapi/idempotency`: the Idempotency-Key HTTP header field draft. The per-customer idempotency key here follows the same idea, applied after the fact to find repeats that were billed anyway.
+- `boxed/mutmut`: a general mutation-testing tool for Python. This repo uses 36 named one-edit mutants instead, each tied to the check that must catch it.
+- The `decimal` module in the Python standard library, used for the money rules.
+
+Decision records are in [docs/decisions](docs/decisions/).
+
 Requirements: Python 3, pytest
