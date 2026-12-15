@@ -2,7 +2,7 @@ PYTHON ?= python3
 MUTANTS_PY ?= mutants.py
 PYFILES := $(shell git ls-files '*.py')
 
-.PHONY: test mutants readers regen check
+.PHONY: test mutants readers regen check selftest
 
 test:
 	@$(PYTHON) -c "import pytest" 2>/dev/null || { echo "need: python3 -m pip install --require-hashes -r requirements-dev.txt"; exit 1; }
@@ -26,3 +26,5 @@ check:
 	@test -n "$(PYFILES)" || { echo "check: no tracked python files"; exit 1; }
 	@$(PYTHON) -c "import sys; [compile(open(f, encoding='utf-8').read(), f, 'exec') for f in sys.argv[1:]]" $(PYFILES)
 	@test -f SPEC.md || { echo "check: SPEC.md missing"; exit 1; }
+
+selftest: mutants

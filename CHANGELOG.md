@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- docs: selftest make target runs mutants.py, named in the README Quickstart (2026-12-15)
 - docs: decision records 0001-0003, trade-offs, failure modes, prior art (2026-12-15)
 - feat: reader views, a FinOps cost report and a RevOps leakage summary (`readers.py`), 7 reader mutants, `make readers`, docs/readers pages (2026-12-15)
 - docs: plain wording in README (2026-12-14)

@@ -25,6 +25,8 @@ python3 tests/test_qa_survivors.py
 
 `verify.py` runs 8 checks, prints one line each (the mutation check prints one line per mutant first), ends with `VERIFY N/N` and exits 1 on any miss. It needs no network and installs nothing. Any unknown argument prints usage and exits 2.
 
+The selftest is `make selftest`, which runs `mutants.py`, the planted-breakage run.
+
 To reconcile your own files:
 
 ```
