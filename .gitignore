@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .lane-locks/
+cost_report.csv
+leakage_summary.csv

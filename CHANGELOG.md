@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- feat: reader views, a FinOps cost report and a RevOps leakage summary (`readers.py`), 7 reader mutants, `make readers`, docs/readers pages (2026-12-15)
 - docs: plain wording in README (2026-12-14)
 
 ## 2026-12-13

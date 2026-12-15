@@ -4,6 +4,12 @@ Shows: reconciling metered usage events against invoice lines finds every plante
 
 Usage-metering reconciliation in standard-library Python 3. Token-style meters (input tokens, output tokens, tool calls) are the example domain. Prices are graduated: each tier of a meter has its own unit price.
 
+## Pick your reading
+
+- Engineer: the [Quickstart](#quickstart) below runs the checks and the mutation run.
+- FinOps: [docs/readers/finops.md](docs/readers/finops.md) prices the usage by meter and tier and ties the total to the reconciler.
+- RevOps: [docs/readers/revops.md](docs/readers/revops.md) sets found under-billed and over-billed dollars beside the planted answer key.
+
 ## Honesty Statement
 
 The data is synthetic: it is generated from a fixed seed inside this repository and nothing is measured from a real billing system. A pass shows the reconciler finds these planted discrepancies and no others, not that it suits any particular provider.
@@ -83,7 +89,7 @@ PASS tie_out: expected totals equal the key and finding deltas sum to the differ
 PASS hostile_inputs: expected every bad input raises ValueError, never passes (60 or more rules); actual 167/167 rules hold
 PASS seed_sweep: expected found equals planted and the clean month is empty for 20 seeds; actual 20/20 seeds match
 PASS generator_determinism: expected same seed gives the same data; input order does not change the findings; actual data same, order same
-PASS test_files: expected every test file runs more than 0 tests and exits 0; actual ran 99 tests in 3 files, exit 0
+PASS test_files: expected every test file runs more than 0 tests and exits 0; actual ran 119 tests in 4 files, exit 0
 control copy: passes all checks
 mutant dedupe_off: KILLED (must fail planted_match; failed planted_match, tie_out, seed_sweep, test_files)
 mutant period_start_exclusive: KILLED (must fail test_files; failed clean_month, planted_match, tie_out, seed_sweep, test_files)
@@ -114,8 +120,16 @@ mutant wc_ignores_vector: KILLED (must fail test_files; failed test_files)
 mutant missing_requires_nothing: KILLED (must fail test_files; failed test_files)
 mutant zero_qty_rejected: KILLED (must fail test_files; failed test_files)
 mutant duplicate_amount_signed: KILLED (must fail test_files; failed test_files)
-mutants killed 29/29
-PASS mutation: expected control passes and every mutant is killed; actual mutants killed 29/29
+control readers copy: passes all checks
+mutant cost_tier_boundary_off_by_one: KILLED (must fail test_files; failed test_files)
+mutant cost_rounds_unrounded: KILLED (must fail test_files; failed test_files)
+mutant cost_dedupe_off: KILLED (must fail test_files; failed test_files)
+mutant cost_period_ignored: KILLED (must fail test_files; failed test_files)
+mutant cost_total_drops_last_row: KILLED (must fail test_files; failed test_files)
+mutant leak_signs_swapped: KILLED (must fail test_files; failed test_files)
+mutant leak_share_of_expected: KILLED (must fail test_files; failed test_files)
+mutants killed 36/36
+PASS mutation: expected control passes and every mutant is killed; actual mutants killed 36/36
 VERIFY 8/8
 ```
 
@@ -124,7 +138,7 @@ A test fails when this block or the table above differs from the program output.
 - The totals tie to the cent: the findings' signed differences add up to billed minus expected.
 - 20 seeds other than the shipped one each give found equal to planted, and an empty clean month.
 - Seeds 21 to 320 after the shipped one (300 more than verify runs) were run once by review with 0 failures: `python3 -c "import evaluate as e, scenarios as s, reconcile as r; from collections import Counter as C; print(sum(C(e.found_key(e.run(r, d))) != C(d.planted) or bool(e.run(r, c).findings) for d, c in ((s.generate(s.SEED + k), s.generate_clean(s.SEED + k)) for k in range(21, 321))), 'failures in 300 seeds')"` from the repository root prints `0 failures in 300 seeds`.
-- The mutation check weakens one rule per copy of the engine. It has 29 mutants: dedupe off, the period edge on the wrong side in both directions, the tier boundary off by one in both directions, float math, a different rounding mode, each of the 9 classes silently skipped, and 11 edits to the dedupe, wrong-customer, missing-event, zero-quantity and amount rules. It scores every check `verify.py` runs, test files included. A clean control copy must pass. Each mutant must fail the check named for it.
+- The mutation check weakens one rule per copy of the engine. It has 36 mutants: dedupe off, the period edge on the wrong side in both directions, the tier boundary off by one in both directions, float math, a different rounding mode, each of the 9 classes silently skipped, 11 edits to the dedupe, wrong-customer, missing-event, zero-quantity and amount rules, and 7 edits to `readers.py` (the cost report tier split, rounding, deduplication, period and total, and the sign and denominator of the leakage summary). The reader edits are scored by `tests/test_readers.py`. It scores every check `verify.py` runs, test files included. A clean control copy of each file must pass. Each mutant must fail the check named for it.
 - The boundary tests run an event at the exact start and end of the period and a quantity at the exact tier limit and one above it.
 - Every file `tests/test_*.py` is run by `verify.py` and by CI. A test file that executes zero tests, or exits nonzero, fails `verify.py`.
 
@@ -147,7 +161,7 @@ A test fails when this block or the table above differs from the program output.
 - When a repeated event and a pre-period event of the same size both explain an extra billed quantity, the duplicate label wins.
 - A wrong_unit_price or wrong_tier finding reports an amount at stake of 0.00 when the printed price or tier is wrong and the line amount is still right.
 - A path that starts with a dash is read as a flag, so `reconcile.py` prints usage and exits 2. Write `./-name.json` instead.
-- The mutation check covers 29 edits. Other edits are not checked.
+- The mutation check covers 36 edits. Other edits are not checked.
 - Hostile-input rules are stated in SPEC.md. Inputs outside those rules are not promised to fail cleanly.
 
 Requirements: Python 3, pytest

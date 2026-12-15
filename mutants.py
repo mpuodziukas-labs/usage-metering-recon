@@ -15,6 +15,8 @@ sys.path.insert(0, ROOT)
 import evaluate  # noqa: E402
 
 USAGE = "usage: mutants.py"
+READERS = os.path.join(ROOT, "readers.py")
+READER_TESTS = os.path.join(ROOT, "tests", "test_readers.py")
 SKIP = "(lambda *a, **k: None)"
 CLASS_CONSTANTS = ("duplicate_event", "late_event", "missing_event", "quantity_mismatch", "wrong_unit_price",
                    "wrong_tier", "rounding_drift", "line_without_events", "wrong_customer")
@@ -58,6 +60,21 @@ MUTANTS += [
      "emit(DUPLICATE_EVENT, key, delta, delta,", "test_files"),
 ]
 
+# mutants of the reader views (readers.py), each judged by tests/test_readers.py alone
+READER_MUTANTS = [
+    ("cost_tier_boundary_off_by_one", "reconcile.tier_split(tiers[meter], q)",
+     "reconcile.tier_split(tiers[meter], q - 1)", "test_files"),
+    ("cost_rounds_unrounded", "c + reconcile.line_amount(n, p)", "c + Decimal(n) * p", "test_files"),
+    ("cost_dedupe_off", "kept, _ = reconcile.dedupe(reconcile.parse_events(events, tiers), start, end)",
+     "kept = reconcile.parse_events(events, tiers)", "test_files"),
+    ("cost_period_ignored", "if reconcile.in_period(e.ts, start, end):", "if True:", "test_files"),
+    ("cost_total_drops_last_row", "sum((r[4] for r in rows), Decimal(0))",
+     "sum((r[4] for r in rows[:-1]), Decimal(0))", "test_files"),
+    ("leak_signs_swapped", "found = _split([f.delta for f in rep.findings])",
+     "found = _split([-f.delta for f in rep.findings])", "test_files"),
+    ("leak_share_of_expected", '"billed": rep.total_billed', '"billed": rep.total_expected', "test_files"),
+]
+
 
 def apply_edit(text, old, new):
     if old == new:
@@ -71,6 +88,8 @@ def run_mutation(engine_path):
     """Return (output lines, all killed and control clean)."""
     with open(engine_path) as f:
         source = f.read()
+    with open(READERS) as f:
+        readers_source = f.read()
     out, ok, killed = [], True, 0
     with tempfile.TemporaryDirectory() as d:
         def check(name, text):
@@ -91,8 +110,28 @@ def run_mutation(engine_path):
             else:
                 out.append("mutant %s: SURVIVED (must fail %s; failed %s)" % (
                     name, must, ", ".join(failed) or "nothing"))
-    out.append("mutants killed %d/%d" % (killed, len(MUTANTS)))
-    return out, ok and killed == len(MUTANTS)
+
+        def check_readers(name, text):
+            path = os.path.join(d, name + "_readers.py")
+            with open(path, "w") as fh:
+                fh.write(text)
+            r = evaluate.tests_check(engine_path, READER_TESTS, {"RECON_READERS": path})
+            return [] if r.ok else [r.name]
+
+        failed = check_readers("control", readers_source)
+        out.append("control readers copy: passes all checks" if not failed
+                   else "control readers copy: FAILED " + ", ".join(failed))
+        ok = ok and not failed
+        for name, old, new, must in READER_MUTANTS:
+            failed = check_readers(name, apply_edit(readers_source, old, new))
+            if must in failed:
+                killed += 1
+                out.append("mutant %s: KILLED (must fail %s; failed %s)" % (name, must, ", ".join(failed)))
+            else:
+                out.append("mutant %s: SURVIVED (must fail %s; failed %s)" % (name, must, "nothing"))
+    total = len(MUTANTS) + len(READER_MUTANTS)
+    out.append("mutants killed %d/%d" % (killed, total))
+    return out, ok and killed == total
 
 
 def main(argv):

@@ -21,12 +21,15 @@ PRICES = {
                    {"up_to": None, "price": "0.003"}],
 }
 
+# stored with the price table: the date the tariff applies from and what it is
+PRICE_META = {"as_of": "2026-03-01", "source": "synthetic example tariff, not a vendor price list"}
+
 # (class, how many of that class are planted). The order is the order of the SPEC.
 PLANTED = [("duplicate_event", 3), ("late_event", 3), ("missing_event", 3), ("quantity_mismatch", 3),
            ("wrong_unit_price", 3), ("wrong_tier", 3), ("rounding_drift", 3), ("line_without_events", 3),
            ("wrong_customer", 3)]
 
-Dataset = namedtuple("Dataset", "period events lines prices planted expected_total billed_total")
+Dataset = namedtuple("Dataset", "period events lines prices planted expected_total billed_total planted_deltas")
 
 _UTC = datetime.timezone.utc
 START = int(datetime.datetime(2026, 3, 1, tzinfo=_UTC).timestamp())
@@ -184,7 +187,7 @@ def generate(seed, counts=None):
         used.add((m, q))
         orphans.append(("C2%02d" % (i + 1), m, q))
 
-    events, lines, planted = [], [], []
+    events, lines, planted, planted_deltas = [], [], [], []
     expected_total = billed_total = Decimal(0)
     counter = [0]
 
@@ -229,6 +232,7 @@ def generate(seed, counts=None):
             at_stake = bsum if cls == "wrong_customer" else abs(bsum - exp)
             assert at_stake > 0, (cls, g["customer"], g["meter"])
             planted.append((cls, g["bill_customer"], g["meter"], at_stake))
+            planted_deltas.append((cls, g["bill_customer"], g["meter"], bsum - exp))
     for c, m, q in orphans:
         rows = _lines_for(m, q)
         bsum = sum((r[3] for r in rows), Decimal(0))
@@ -238,12 +242,13 @@ def generate(seed, counts=None):
                           "unit_price": _fmt(p), "amount": _fmt(a)})
         assert bsum > 0
         planted.append(("line_without_events", c, m, bsum))
+        planted_deltas.append(("line_without_events", c, m, bsum))
 
     rng.shuffle(events)
     for i, e in enumerate(events, start=1):
         e["event_id"] = "E%06d" % i
     rng.shuffle(lines)
-    return Dataset(PERIOD, events, lines, PRICES, planted, expected_total, billed_total)
+    return Dataset(PERIOD, events, lines, PRICES, planted, expected_total, billed_total, planted_deltas)
 
 
 def generate_clean(seed):

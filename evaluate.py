@@ -268,7 +268,7 @@ def hostile_inputs(eng):
 
 # ---- tests as a check ----
 
-def tests_check(engine_path, tests_path=None):
+def tests_check(engine_path, tests_path=None, env_extra=None):
     """Run every tests/test_*.py file (or the one file named) against one engine file. Each file must run
     more than 0 tests and exit 0. RECON_NESTED tells a test file it runs inside verify, so it must not
     start verify again."""
@@ -279,6 +279,7 @@ def tests_check(engine_path, tests_path=None):
     env = dict(os.environ)
     env["RECON_ENGINE"] = engine_path
     env["RECON_NESTED"] = "1"
+    env.update(env_extra or {})
     total, bad = 0, []
     for path in files:
         p = subprocess.run([sys.executable, "-I", path], capture_output=True, text=True, env=env,

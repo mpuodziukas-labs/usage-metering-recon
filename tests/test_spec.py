@@ -276,8 +276,8 @@ class TestMutation(unittest.TestCase):
     def test_R13_every_mutant_killed_and_control_passes(self):
         _, out = verify_once()
         self.assertIn("control copy: passes all checks", out)
-        n = len(mutants.MUTANTS)
-        self.assertEqual(n, 29)
+        n = len(mutants.MUTANTS) + len(mutants.READER_MUTANTS)
+        self.assertEqual(n, 36)
         self.assertIn("mutants killed %d/%d" % (n, n), out)
         self.assertEqual(out.count(": KILLED ("), n)
         self.assertNotIn("SURVIVED", out)
@@ -295,6 +295,9 @@ class TestMutation(unittest.TestCase):
                      "wc_ignores_meter", "wc_ignores_vector", "missing_requires_nothing",
                      "zero_qty_rejected", "duplicate_amount_signed"):
             self.assertIn(need, names)
+        reader_names = {m[0] for m in mutants.READER_MUTANTS}
+        for need in ("cost_tier_boundary_off_by_one", "leak_signs_swapped"):
+            self.assertIn(need, reader_names)
 
     def test_R13_mutation_score_uses_every_check_verify_runs(self):
         with open(os.path.join(ROOT, "mutants.py")) as f:
@@ -364,14 +367,15 @@ class TestRepo(unittest.TestCase):
         with open(os.path.join(ROOT, "SPEC.md")) as f:
             spec = f.read()
         nums = [int(n) for n in re.findall(r"^- R(\d+) ", spec, re.M)]
-        self.assertEqual(nums, list(range(1, 16)))
+        self.assertEqual(nums, list(range(1, 17)))
         self.assertIn("Threats to the claim", spec)
         self.assertIn("Pre-mortem", spec)
 
     def test_R14_required_files_exist(self):
         for name in ("README.md", "SPEC.md", "verify.py", "mutants.py", "CHANGELOG.md", "LICENSE",
                      ".gitignore", ".github/workflows/ci.yml", "tests/test_spec.py",
-                     "tests/test_boundary.py", "tests/test_qa_survivors.py"):
+                     "tests/test_boundary.py", "tests/test_qa_survivors.py", "tests/test_readers.py", "readers.py",
+                     "docs/readers/finops.md", "docs/readers/revops.md"):
             self.assertTrue(os.path.exists(os.path.join(ROOT, name)), name)
 
 
