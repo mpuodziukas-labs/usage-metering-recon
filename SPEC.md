@@ -38,7 +38,7 @@ Price table (graduated, unit price per unit within the tier):
 
   Not mutants, because they are equivalent edits whose output is identical for every input, so no test can tell them apart: an edit that rewrites a key into itself, and sorting findings by class only (they are already produced in customer and meter order and the sort is stable).
 - R14 Repository hygiene: every source and text file is ASCII only, the required files exist, and no file names an internal tool, path or person.
-- R15 README line 1 is `# usage-metering-recon`, line 2 is blank, line 3 starts with `Proves: `. Its Results block equals the output of `verify.py`, its planted-and-found table equals `python3 -I evaluate.py --table`, every count in its prose equals the command output, it says once that the data is generated, and it lists what is not covered: proration, credits, tax, currency conversion, real provider invoices.
+- R15 README line 1 is `# usage-metering-recon`, line 2 is blank, line 3 starts with `Shows: `. Its Results block equals the output of `verify.py`, its planted-and-found table equals `python3 -I evaluate.py --table`, every count in its prose equals the command output, it says once that the data is generated, and it lists what is not covered: proration, credits, tax, currency conversion, real provider invoices.
 
 ## Out of scope
 

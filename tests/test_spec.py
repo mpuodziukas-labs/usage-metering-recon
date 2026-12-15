@@ -385,7 +385,7 @@ class TestReadme(unittest.TestCase):
         lines = self.readme().splitlines()
         self.assertEqual(lines[0], "# usage-metering-recon")
         self.assertEqual(lines[1], "")
-        self.assertTrue(lines[2].startswith("Proves: "))
+        self.assertTrue(lines[2].startswith("Shows: "))
 
     def test_R15_results_block_equals_verify_output(self):
         _, out = verify_once()
