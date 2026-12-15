@@ -1,6 +1,6 @@
 # usage-metering-recon
 
-Proves: reconciling metered usage events against invoice lines finds every planted billing discrepancy (found equals planted exactly, nothing extra on a clean month) and ties billed and expected totals to the cent, and a mutation check shows that each rule matters.
+Shows: reconciling metered usage events against invoice lines finds every planted billing discrepancy (found equals planted exactly, nothing extra on a clean month) and ties billed and expected totals to the cent, and a mutation check shows that each rule matters.
 
 Usage-metering reconciliation in standard-library Python 3. Token-style meters (input tokens, output tokens, tool calls) are the example domain. Prices are graduated: each tier of a meter has its own unit price.
 
