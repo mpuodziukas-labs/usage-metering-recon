@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16
+
+- docs: first-screen if/then block, control map with OSCAL file, plainer README prose
+
 ## Unreleased
 - docs: selftest make target runs mutants.py, named in the README Quickstart (2026-12-15)
 - docs: decision records 0001-0003, trade-offs, failure modes, prior art (2026-12-15)

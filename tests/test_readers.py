@@ -250,7 +250,8 @@ class TestDocs(unittest.TestCase):
         self.assertEqual(len(block), 3)
         self.assertIn("docs/readers/finops.md", block[1])
         self.assertIn("docs/readers/revops.md", block[2])
-        self.assertLess(i, 15)
+        top = lines.index("<!-- if-then:end -->") + 1 if "<!-- if-then:end -->" in lines else 0
+        self.assertLess(i - top, 15)  # counted after the generated first-screen block
 
 
 if __name__ == "__main__":

@@ -1,6 +1,28 @@
 # usage-metering-recon
 
-Shows: reconciling metered usage events against invoice lines finds every planted billing discrepancy (found equals planted exactly, nothing extra on a clean month) and ties billed and expected totals to the cent, and a mutation check shows that each rule matters.
+Shows: reconciling metered usage events against invoice lines finds every planted billing discrepancy (found equals planted exactly, nothing extra on a clean month). It ties billed and expected totals to the cent. A mutation check shows that each rule matters.
+
+<!-- if-then:begin sha=94b61979 -->
+Reconciles billed usage against metered records and reports each planted discrepancy.
+
+| if | then | expect |
+|---|---|---|
+| you want to see every planted discrepancy found; verify exits 0, no exit 1 demo exists | run `python3 -I verify.py` | exit 0, last lines below |
+
+```text
+mutant leak_signs_swapped: KILLED (must fail test_files; failed test_files)
+mutant leak_share_of_expected: KILLED (must fail test_files; failed test_files)
+mutants killed 36/36
+PASS mutation: expected control passes and every mutant is killed; actual mutants killed 36/36
+VERIFY 8/8
+```
+
+| caught | limit |
+|---|---|
+| planted_match found 27 of 27, missed 0, extra 0; tie_out billed 1847.67 vs expected 1766.25, difference 81.42; hostile_inputs 167/167; seed_sweep 20/20; mutants killed 36/36; VERIFY 8/8 | Errors can cancel each other; one billing period and one currency at a time. |
+
+Exit 0 means these checks passed on this repo's own cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Usage-metering reconciliation in standard-library Python 3. Token-style meters (input tokens, output tokens, tool calls) are the example domain. Prices are graduated: each tier of a meter has its own unit price.
 
@@ -23,7 +45,7 @@ python3 tests/test_boundary.py
 python3 tests/test_qa_survivors.py
 ```
 
-`verify.py` runs 8 checks, prints one line each (the mutation check prints one line per mutant first), ends with `VERIFY N/N` and exits 1 on any miss. It needs no network and installs nothing. Any unknown argument prints usage and exits 2.
+`verify.py` runs 8 checks and prints one line each (the mutation check prints one line per mutant first). It ends with `VERIFY N/N` and exits 1 on any miss. It needs no network and installs nothing. Any unknown argument prints usage and exits 2.
 
 The selftest is `make selftest`, which runs `mutants.py`, the planted-breakage run.
 
@@ -33,13 +55,13 @@ To reconcile your own files:
 python3 -I reconcile.py EVENTS.json LINES.json PRICES.json 2026-03
 ```
 
-Exit 0 means clean, 1 means discrepancies were found, 2 means usage, 3 means invalid input (empty file, bad JSON, wrong shape, negative or non-finite quantity, duplicate event ids). Invalid input prints one `error:` line and never a traceback.
+Exit 0 means clean, 1 means discrepancies were found, 2 means usage. Exit 3 means invalid input (empty file, bad JSON, wrong shape, negative or non-finite quantity, duplicate event ids). Invalid input prints one `error:` line and never a traceback.
 
 ## What goes in
 
 - Usage events: event id, idempotency key, customer, meter, quantity, timestamp.
 - Invoice lines: customer, meter, period, tier, billed quantity, unit price, amount.
-- A price table: graduated tiers per meter. A tier limit is the inclusive top of its tier, so a quantity equal to the limit prices wholly in the lower tier and the next unit prices in the next tier.
+- A price table: graduated tiers per meter. A tier limit is the inclusive top of its tier. So a quantity equal to the limit prices wholly in the lower tier, and the next unit prices in the next tier.
 
 ## Rules
 
@@ -139,9 +161,9 @@ A test fails when this block or the table above differs from the program output.
 
 - The totals tie to the cent: the findings' signed differences add up to billed minus expected.
 - 20 seeds other than the shipped one each give found equal to planted, and an empty clean month.
-- Seeds 21 to 320 after the shipped one (300 more than verify runs) were run once by review with 0 failures: `python3 -c "import evaluate as e, scenarios as s, reconcile as r; from collections import Counter as C; print(sum(C(e.found_key(e.run(r, d))) != C(d.planted) or bool(e.run(r, c).findings) for d, c in ((s.generate(s.SEED + k), s.generate_clean(s.SEED + k)) for k in range(21, 321))), 'failures in 300 seeds')"` from the repository root prints `0 failures in 300 seeds`.
-- The mutation check weakens one rule per copy of the engine. It has 36 mutants: dedupe off, the period edge on the wrong side in both directions, the tier boundary off by one in both directions, float math, a different rounding mode, each of the 9 classes silently skipped, 11 edits to the dedupe, wrong-customer, missing-event, zero-quantity and amount rules, and 7 edits to `readers.py` (the cost report tier split, rounding, deduplication, period and total, and the sign and denominator of the leakage summary). The reader edits are scored by `tests/test_readers.py`. It scores every check `verify.py` runs, test files included. A clean control copy of each file must pass. Each mutant must fail the check named for it.
-- The boundary tests run an event at the exact start and end of the period and a quantity at the exact tier limit and one above it.
+- Seeds 21 to 320 after the shipped one (300 more than verify runs) were run once by review with 0 failures. Run `python3 -c "import evaluate as e, scenarios as s, reconcile as r; from collections import Counter as C; print(sum(C(e.found_key(e.run(r, d))) != C(d.planted) or bool(e.run(r, c).findings) for d, c in ((s.generate(s.SEED + k), s.generate_clean(s.SEED + k)) for k in range(21, 321))), 'failures in 300 seeds')"` from the repository root. It prints `0 failures in 300 seeds`.
+- The mutation check weakens one rule per copy of the engine. It has 36 mutants. They are dedupe off, the period edge on the wrong side in both directions, and the tier boundary off by one in both directions. They also include float math and a different rounding mode. Each of the 9 classes is also silently skipped, and 11 edits cover the dedupe, wrong-customer, missing-event, zero-quantity and amount rules. The last 7 are edits to `readers.py`. They cover the cost report tier split, rounding, deduplication, and period and total. They also cover the sign and denominator of the leakage summary. The reader edits are scored by `tests/test_readers.py`. It scores every check `verify.py` runs, test files included. A clean control copy of each file must pass. Each mutant must fail the check named for it.
+- The boundary tests run an event at the exact start and end of the period. They also run a quantity at the exact tier limit and one above it.
 - Every file `tests/test_*.py` is run by `verify.py` and by CI. A test file that executes zero tests, or exits nonzero, fails `verify.py`.
 
 ## Not covered
@@ -161,18 +183,18 @@ A test fails when this block or the table above differs from the program output.
 - A price fault on one tier can hide a rounding fault on another tier of the same customer and meter. Only the wrong_unit_price finding is reported.
 - An invoice line with no events is labelled wrong_customer when its meter and tier split match another customer's unbilled usage, even by coincidence.
 - When a repeated event and a pre-period event of the same size both explain an extra billed quantity, the duplicate label wins.
-- A wrong_unit_price or wrong_tier finding reports an amount at stake of 0.00 when the printed price or tier is wrong and the line amount is still right.
+- A wrong_unit_price or wrong_tier finding reports an amount at stake of 0.00. This happens when the printed price or tier is wrong and the line amount is still right.
 - A path that starts with a dash is read as a flag, so `reconcile.py` prints usage and exits 2. Write `./-name.json` instead.
 - The mutation check covers 36 edits. Other edits are not checked.
 - Hostile-input rules are stated in SPEC.md. Inputs outside those rules are not promised to fail cleanly.
 
 ## Trade-offs
 
-- Chose to match events to invoice lines by group (customer and meter) over matching event by event because an invoice line carries a quantity and no event id; cost: errors that cancel inside one group are invisible (see Failure modes).
-- Chose `decimal.Decimal` with half-up rounding over float or integer micro-units because the sub-cent prices must round the way an invoice does; cost: slower arithmetic and a rounding convention that a real provider may not share ([0002](docs/decisions/0002-decimal-half-up-no-float.md)).
-- Chose a half-open period and an earliest-in-period kept copy over a closed interval or earliest-overall because boundary events must bill once and a pre-period retry must not make a correct invoice look wrong; cost: the label depends on the idempotency key being honest ([0001](docs/decisions/0001-half-open-period-and-kept-copy.md)).
-- Chose a generator that does its own math and plants a known answer key over testing the engine against its own output because a shared bug would otherwise cancel; cost: the key covers only the 9 planted shapes ([0003](docs/decisions/0003-independent-answer-key-and-mutation-check.md)).
-- Chose 36 hand-written one-edit mutants over a general mutation tool because each mutant names the check that must catch it; cost: edits outside the list are not checked.
+- Chose to match events to invoice lines by group (customer and meter) over matching event by event. The reason: an invoice line carries a quantity and no event id. Cost: errors that cancel inside one group are invisible (see Failure modes).
+- Chose `decimal.Decimal` with half-up rounding over float or integer micro-units because the sub-cent prices must round the way an invoice does. Cost: slower arithmetic and a rounding convention that a real provider may not share ([0002](docs/decisions/0002-decimal-half-up-no-float.md)).
+- Chose a half-open period and an earliest-in-period kept copy over a closed interval or earliest-overall. The reasons: boundary events must bill once, and a pre-period retry must not make a correct invoice look wrong. Cost: the label depends on the idempotency key being honest ([0001](docs/decisions/0001-half-open-period-and-kept-copy.md)).
+- Chose a generator that does its own math and plants a known answer key over testing the engine against its own output. The reason: a shared bug would otherwise cancel. Cost: the key covers only the 9 planted shapes ([0003](docs/decisions/0003-independent-answer-key-and-mutation-check.md)).
+- Chose 36 hand-written one-edit mutants over a general mutation tool because each mutant names the check that must catch it. Cost: edits outside the list are not checked.
 
 ## Failure modes
 
@@ -180,7 +202,7 @@ A test fails when this block or the table above differs from the program output.
 - False pass, an empty test run: a test file that runs zero tests. Caught by the `test_files` check in `verify.py`, which fails on zero tests or a nonzero exit.
 - False pass, a noisy reconciler: findings on the clean month. Caught by `clean_month` and the `extra` count in `planted_match`.
 - False pass, accepted bad input: a negative, NaN, bool or float quantity, a duplicate event id. Caught by `hostile_inputs` (167 rules) and exit 3 from `reconcile.py`.
-- False pass that is not caught: errors that cancel inside one customer and meter group, such as a pre-period event billed in place of a missing in-period one of the same size. `tests/test_qa_survivors.py::test_gap_is_real_the_wrong_invoice_reports_nothing_and_totals_tie` pins it as a known gap.
+- False pass that is not caught: errors that cancel inside one customer and meter group. An example is a pre-period event billed in place of a missing in-period one of the same size. `tests/test_qa_survivors.py::test_gap_is_real_the_wrong_invoice_reports_nothing_and_totals_tie` pins it as a known gap.
 - False fail, a boundary second or a half cent: an event at the exact period end, or a line that rounds on an exact half. Caught by `tests/test_boundary.py` and the mutants `period_start_one_early` and `rounding_half_even`, which keep the engine on the stated convention.
 - False fail, a retry from the previous month: billing the in-period copy once is correct. Pinned by `test_in_period_copy_billed_once_is_a_correct_invoice`.
 
